@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Employee Attendance & OT Tracker</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <h1>Employee Attendance System</h1>
+    <p class="subtitle">Working Hours • Overtime (OT) • Activity Logs</p>
+
+    <div class="card control-box">
+      <input type="text" id="empCodeInput" placeholder="Enter Employee ID (e.g. EMP001)" />
+      <button id="punchInBtn" class="btn-in">Punch In</button>
+      <button id="punchOutBtn" class="btn-out">Punch Out</button>
+      <button id="refreshBtn" class="btn-neutral">Refresh Data</button>
+    </div>
+
+    <div id="statusMsg" class="status-msg"></div>
+
+    <div class="card">
+      <h2>Attendance, Working Hours & OT (From Database)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Emp ID</th>
+            <th>Name</th>
+            <th>Date</th>
+            <th>Punch In</th>
+            <th>Punch Out</th>
+            <th>Total Hrs</th>
+            <th>OT Hrs</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="attendanceBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Activity Logs</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Emp ID</th>
+            <th>Action</th>
+            <th>Details</th>
+            <th>IP</th>
+          </tr>
+        </thead>
+        <tbody id="logsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
