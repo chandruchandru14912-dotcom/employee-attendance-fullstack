@@ -14,7 +14,7 @@ exports.handler = async (event) => {
   try {
     const method = event.httpMethod;
 
-    // GET: Fetch attendance rows & activity logs from DB
+    // GET: Fetch attendance rows, activity logs & registered employees from DB
     if (method === "GET") {
       const empCode = (event.queryStringParameters?.emp_code || "").trim().toUpperCase();
 
@@ -39,23 +39,81 @@ exports.handler = async (event) => {
         LEFT JOIN users u ON l.user_id = u.user_id
         ORDER BY l.log_id DESC LIMIT 50
       `);
+      const usersResult = await pool.query(`
+        SELECT user_id, emp_code, name, email, role, shift_hours
+        FROM users
+        ORDER BY user_id ASC
+      `);
 
       return {
         statusCode: 200,
         headers,
         body: JSON.stringify({
           attendance: attResult.rows,
-          logs: logsResult.rows
+          logs: logsResult.rows,
+          employees: usersResult.rows
         })
       };
     }
 
-    // POST: Punch In or Punch Out
+    // POST: Add Employee, Punch In, or Punch Out
     if (method === "POST") {
-      const { emp_code, action } = JSON.parse(event.body || "{}");
-      const code = (emp_code || "").trim().toUpperCase();
+      const body = JSON.parse(event.body || "{}");
+      const { action } = body;
       const ip = event.headers["x-forwarded-for"] || event.headers["client-ip"] || "unknown";
 
+      // 1. Add New Employee into users table
+      if (action === "add_employee") {
+        const code = (body.emp_code || "").trim().toUpperCase();
+        const name = (body.name || "").trim();
+        const email = (body.email || "").trim().toLowerCase();
+        const shift = parseFloat(body.shift_hours || 8);
+
+        if (!code || !name || !email) {
+          return {
+            statusCode: 400,
+            headers,
+            body: JSON.stringify({ error: "Emp Code, Name, and Email are required" })
+          };
+        }
+
+        const shiftHours = Number.isFinite(shift) && shift > 0 ? shift : 8.0;
+
+        const existingUser = await pool.query(
+          "SELECT user_id FROM users WHERE emp_code = $1 OR email = $2",
+          [code, email]
+        );
+        if (existingUser.rows.length > 0) {
+          return {
+            statusCode: 400,
+            headers,
+            body: JSON.stringify({ error: "Employee ID or Email already exists" })
+          };
+        }
+
+        const inserted = await pool.query(
+          `INSERT INTO users (emp_code, name, email, role, shift_hours)
+           VALUES ($1, $2, $3, 'employee', $4)
+           RETURNING user_id, emp_code, name, shift_hours`,
+          [code, name, email, shiftHours]
+        );
+
+        const newUser = inserted.rows[0];
+        await pool.query(
+          `INSERT INTO activity_logs (user_id, action_type, details, ip_address)
+           VALUES ($1, 'ADD_EMPLOYEE', $2, $3)`,
+          [newUser.user_id, `Added ${newUser.name} (${newUser.emp_code}), Shift: ${newUser.shift_hours}h`, ip]
+        );
+
+        return {
+          statusCode: 200,
+          headers,
+          body: JSON.stringify({ message: `Employee ${newUser.name} (${newUser.emp_code}) added!` })
+        };
+      }
+
+      // 2. Punch In or Punch Out
+      const code = (body.emp_code || "").trim().toUpperCase();
       if (!code || !["punch_in", "punch_out"].includes(action)) {
         return {
           statusCode: 400,
@@ -69,7 +127,7 @@ exports.handler = async (event) => {
         return {
           statusCode: 404,
           headers,
-          body: JSON.stringify({ error: "Employee ID not found in database" })
+          body: JSON.stringify({ error: `Employee ID '${code}' not found. Add employee first.` })
         };
       }
 
