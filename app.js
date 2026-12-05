@@ -13,6 +13,25 @@ const newEmpEmail = document.getElementById("newEmpEmail");
 const newShiftHours = document.getElementById("newShiftHours");
 const addEmpBtn = document.getElementById("addEmpBtn");
 
+async function parseApiResponse(res) {
+  const rawText = await res.text();
+  if (!rawText) {
+    return {
+      ok: false,
+      data: { error: `Empty response from server (HTTP ${res.status})` }
+    };
+  }
+  try {
+    const data = JSON.parse(rawText);
+    return { ok: res.ok, data };
+  } catch {
+    return {
+      ok: false,
+      data: { error: `Invalid JSON (HTTP ${res.status}): ${rawText.slice(0, 120)}` }
+    };
+  }
+}
+
 async function addEmployee() {
   const emp_code = newEmpCode.value.trim();
   const name = newEmpName.value.trim();
@@ -38,8 +57,8 @@ async function addEmployee() {
       })
     });
 
-    const data = await res.json();
-    if (!res.ok) {
+    const { ok, data } = await parseApiResponse(res);
+    if (!ok) {
       statusMsg.textContent = "Error: " + (data.error || "Failed to add employee");
       return;
     }
@@ -70,8 +89,8 @@ async function sendPunch(action) {
       body: JSON.stringify({ emp_code, action })
     });
 
-    const data = await res.json();
-    if (!res.ok) {
+    const { ok, data } = await parseApiResponse(res);
+    if (!ok) {
       statusMsg.textContent = "Error: " + (data.error || "Request failed");
       return;
     }
@@ -91,9 +110,9 @@ async function loadDashboard() {
       : "/.netlify/functions/attendance";
 
     const res = await fetch(url);
-    const data = await res.json();
+    const { ok, data } = await parseApiResponse(res);
 
-    if (!res.ok) {
+    if (!ok) {
       statusMsg.textContent = "Load Error: " + (data.error || "Failed to fetch DB data");
       return;
     }
